@@ -1,6 +1,6 @@
 services:
   crm:
-    build: ./vinyl-crm
+    build: ./
     container_name: vinyl-crm
     ports:
       - "${CRM_PORT:-8081}:8081"
