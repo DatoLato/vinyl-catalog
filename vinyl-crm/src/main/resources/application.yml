@@ -1,0 +1,22 @@
+server:
+  port: ${PORT:8081}
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:vinyl_catalog}
+    username: ${POSTGRES_USER:vinyl}
+    password: ${POSTGRES_PASSWORD:vinyl}
+  jpa:
+    hibernate:
+      ddl-auto: validate   # структуру меняет только Flyway
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+lookup:
+  base-url: ${LOOKUP_BASE_URL:http://localhost:8080}
+
+logging:
+  level:
+    org.flywaydb: INFO

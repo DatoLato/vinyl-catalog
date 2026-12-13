@@ -1,0 +1,48 @@
+services:
+  crm:
+    build: ./crm
+    container_name: vinyl-crm
+    ports:
+      - "${CRM_PORT:-8081}:8081"
+    environment:
+      PORT: 8081
+      LOOKUP_BASE_URL: http://server:8080
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: vinyl_catalog
+      POSTGRES_USER: vinyl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vinyl}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: vinyl-postgres
+    environment:
+      POSTGRES_USER: vinyl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vinyl}
+      POSTGRES_DB: vinyl_catalog
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vinyl -d vinyl_catalog"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  pgdata:
+
+networks:
+  default:
+    name: vinyl-net
+    external: true
