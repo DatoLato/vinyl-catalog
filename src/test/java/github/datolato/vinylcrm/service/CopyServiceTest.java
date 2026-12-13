@@ -91,7 +91,7 @@ class CopyServiceTest {
         rel.setTitle("Toto IV");
         Copy copy = new Copy();
         copy.setRelease(rel);
-        when(copies.findByIdWithRelease(10L)).thenReturn(Optional.of(copy));
+        when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
 
         Copy updated = service.update(10L, null, null, null, true, "A1", null, null, null);
 
@@ -116,7 +116,7 @@ class CopyServiceTest {
     void updateInvalidCondition() {
         Copy copy = new Copy();
         copy.setRelease(new Release());
-        when(copies.findByIdWithRelease(10L)).thenReturn(Optional.of(copy));
+        when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
 
         assertThatThrownBy(() -> service.update(10L, null, "VGX", null, null, null, null, null, null))
                 .isInstanceOf(Exceptions.BadRequest.class);

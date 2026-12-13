@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 /** DTO для HTTP-слоя CRM. */
 public final class Dtos {
@@ -34,6 +35,12 @@ public final class Dtos {
             Instant updatedAt,
             ReleaseBrief release) {}
 
+    /**
+     * Данные релиза. В списках (GET /copies) coverUrl и tracks == null — краткий вид,
+     * чтобы не гонять трек-листы и полноразмерные обложки пачками. В POST (добавление),
+     * GET /{id} и PATCH они заполняются: cover_url — полноразмерная обложка,
+     * tracks — трек-лист из кэша (position A1/B2 кодирует сторону винила).
+     */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ReleaseBrief(
             Long id,
@@ -43,7 +50,12 @@ public final class Dtos {
             Integer year,
             String label,
             String catalogNumber,
-            String coverThumbUrl) {}
+            String coverThumbUrl,
+            String coverUrl,
+            List<TrackDto> tracks) {}
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record TrackDto(String position, String title, String duration) {}
 
     /** PATCH принимает и camelCase, и snake_case (через @JsonAlias) — как удобнее клиенту. */
     public record UpdateCopyRequest(

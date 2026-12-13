@@ -3,10 +3,12 @@ package github.datolato.vinylcrm.delivery.rest;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.AddCopyRequest;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.CopyDto;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.ReleaseBrief;
+import github.datolato.vinylcrm.delivery.rest.dto.Dtos.TrackDto;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.UpdateCopyRequest;
 import github.datolato.vinylcrm.domain.Copy;
 import github.datolato.vinylcrm.domain.CopyStatus;
 import github.datolato.vinylcrm.domain.Release;
+import github.datolato.vinylcrm.domain.ReleaseTrack;
 import github.datolato.vinylcrm.service.CopyService;
 import github.datolato.vinylcrm.service.Exceptions;
 import jakarta.validation.Valid;
@@ -39,7 +41,7 @@ public class CopyController {
     public ResponseEntity<CopyDto> add(@Valid @RequestBody AddCopyRequest req) {
         Copy copy = service.add(req.barcode());
         return ResponseEntity.created(URI.create("/api/v1/copies/" + copy.getId()))
-                .body(toDto(copy));
+                .body(toFullDto(copy));
     }
 
     /**
@@ -58,7 +60,7 @@ public class CopyController {
 
     @GetMapping("/copies/{id}")
     public CopyDto get(@PathVariable Long id) {
-        return toDto(service.get(id));
+        return toFullDto(service.get(id));
     }
 
     /** PATCH /api/v1/copies/{id} — частичное обновление (не-null поля перезаписываются). */
@@ -67,7 +69,7 @@ public class CopyController {
         Copy copy = service.update(id, parseStatus(req.status()),
                 req.conditionMedia(), req.conditionSleeve(), req.digitized(),
                 req.shelf(), req.notes(), req.purchaseDate(), req.purchasePrice());
-        return toDto(copy);
+        return toFullDto(copy);
     }
 
     @DeleteMapping("/copies/{id}")
@@ -91,14 +93,34 @@ public class CopyController {
         }
     }
 
+    /** Краткий релиз для списков: без полноразмерной обложки и трек-листа. */
     static CopyDto toDto(Copy c) {
-        Release r = c.getRelease();
         return new CopyDto(
                 c.getId(), c.getBarcode(), c.getStatus().name(),
                 c.getConditionMedia(), c.getConditionSleeve(),
                 c.isDigitized(), c.getDigitizedAt(), c.getShelf(), c.getNotes(),
                 c.getPurchaseDate(), c.getPurchasePrice(), c.getCreatedAt(), c.getUpdatedAt(),
-                new ReleaseBrief(r.getId(), r.getDiscogsId(), r.getArtist(), r.getTitle(),
-                        r.getYear(), r.getLabel(), r.getCatalogNumber(), r.getCoverThumbUrl()));
+                brief(c, null, null));
+    }
+
+    /** Полный релиз: cover_url и трек-лист (POST, GET /{id}, PATCH). */
+    static CopyDto toFullDto(Copy c) {
+        Release r = c.getRelease();
+        List<TrackDto> trackList = r.getTracks().stream()
+                .map(t -> new TrackDto(t.getPosition(), t.getTitle(), t.getDuration()))
+                .toList();
+        return new CopyDto(
+                c.getId(), c.getBarcode(), c.getStatus().name(),
+                c.getConditionMedia(), c.getConditionSleeve(),
+                c.isDigitized(), c.getDigitizedAt(), c.getShelf(), c.getNotes(),
+                c.getPurchaseDate(), c.getPurchasePrice(), c.getCreatedAt(), c.getUpdatedAt(),
+                brief(c, r.getCoverUrl(), trackList));
+    }
+
+    private static ReleaseBrief brief(Copy c, String coverUrl, List<TrackDto> tracks) {
+        Release r = c.getRelease();
+        return new ReleaseBrief(r.getId(), r.getDiscogsId(), r.getArtist(), r.getTitle(),
+                r.getYear(), r.getLabel(), r.getCatalogNumber(), r.getCoverThumbUrl(),
+                coverUrl, tracks);
     }
 }

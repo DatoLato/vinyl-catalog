@@ -31,4 +31,15 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            where c.id = :id
            """)
     Optional<Copy> findByIdWithRelease(Long id);
+
+    /**
+     * Детальная загрузка: релиз вместе с трек-листом одним запросом.
+     * open-in-view выключен, поэтому вне транзакции ленивую коллекцию треков
+     * нельзя трогать — join fetch решает это заранее.
+     */
+    @Query("""
+           select c from Copy c join fetch c.release r left join fetch r.tracks
+           where c.id = :id
+           """)
+    Optional<Copy> findByIdFull(Long id);
 }

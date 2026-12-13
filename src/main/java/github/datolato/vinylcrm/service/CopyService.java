@@ -113,7 +113,7 @@ public class CopyService {
 
   @Transactional(readOnly = true)
   public Copy get(Long id) {
-    return copies.findByIdWithRelease(id)
+    return copies.findByIdFull(id)
                  .orElseThrow(() -> new Exceptions.NotFound("копия не найдена: id=" + id));
   }
 
