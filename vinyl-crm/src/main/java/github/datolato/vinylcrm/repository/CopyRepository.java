@@ -15,14 +15,20 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            """)
     List<Copy> findAllWithRelease();
 
+    /**
+     * Копии, чей кэшированный релиз принадлежит артисту: регистр не важен,
+     * совпадение частичное ("toto" найдёт и "Toto", и "Toto & Friends").
+     */
+    @Query("""
+           select c from Copy c join fetch c.release r
+           where lower(r.artist) like lower(concat('%', :artist, '%'))
+           order by c.createdAt desc
+           """)
+    List<Copy> findAllWithReleaseByArtistLikeIgnoreCase(String artist);
+
     @Query("""
            select c from Copy c join fetch c.release
            where c.id = :id
            """)
     Optional<Copy> findByIdWithRelease(Long id);
-
-    boolean existsByBarcode(String barcode);
-
-    Optional<Copy> findByBarcode(String barcode);
 }
-

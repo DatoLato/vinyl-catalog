@@ -100,6 +100,19 @@ class CopyServiceTest {
     }
 
     @Test
+    void listFiltersByArtist() {
+        Copy totoCopy = new Copy();
+        Release toto = new Release();
+        toto.setArtist("Toto");
+        totoCopy.setRelease(toto);
+
+        when(copies.findAllWithReleaseByArtistLikeIgnoreCase("toto"))
+                .thenReturn(List.of(totoCopy));
+
+        assertThat(service.list(null, null, null, " toto ")).containsExactly(totoCopy);
+    }
+
+    @Test
     void updateInvalidCondition() {
         Copy copy = new Copy();
         copy.setRelease(new Release());

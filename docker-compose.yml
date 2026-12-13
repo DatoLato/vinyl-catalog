@@ -46,3 +46,5 @@ networks:
   default:
     name: vinyl-net
     external: true
+
+# docker network create vinyl-net

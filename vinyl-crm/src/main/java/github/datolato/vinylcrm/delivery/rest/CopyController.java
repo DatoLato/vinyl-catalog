@@ -42,13 +42,18 @@ public class CopyController {
                 .body(toDto(copy));
     }
 
-    /** GET /api/v1/copies?status=owned&digitized=false&shelf=A */
+    /**
+     * GET /api/v1/copies?artist=toto&status=owned&digitized=false&shelf=A
+     * Поиск по артисту: регистр не важен, частичное совпадение; идёт по кэшированным
+     * релизам в базе — Discogs не вызывается. Фильтры (status/digitized/shelf) работают поверх.
+     */
     @GetMapping("/copies")
-    public List<CopyDto> list(@RequestParam(required = false) String status,
+    public List<CopyDto> list(@RequestParam(required = false) String artist,
+                              @RequestParam(required = false) String status,
                               @RequestParam(required = false) Boolean digitized,
                               @RequestParam(required = false) String shelf) {
         CopyStatus st = parseStatus(status);
-        return service.list(st, digitized, shelf).stream().map(CopyController::toDto).toList();
+        return service.list(st, digitized, shelf, artist).stream().map(CopyController::toDto).toList();
     }
 
     @GetMapping("/copies/{id}")
