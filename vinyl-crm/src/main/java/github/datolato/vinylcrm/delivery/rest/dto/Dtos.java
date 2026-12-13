@@ -1,5 +1,6 @@
 package github.datolato.vinylcrm.delivery.rest.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import jakarta.validation.constraints.NotBlank;
@@ -44,16 +45,16 @@ public final class Dtos {
             String catalogNumber,
             String coverThumbUrl) {}
 
-    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    /** PATCH принимает и camelCase, и snake_case (через @JsonAlias) — как удобнее клиенту. */
     public record UpdateCopyRequest(
             String status,
-            String conditionMedia,
-            String conditionSleeve,
+            @JsonAlias("condition_media") String conditionMedia,
+            @JsonAlias("condition_sleeve") String conditionSleeve,
             Boolean digitized,
             String shelf,
             String notes,
-            String purchaseDate,
-            String purchasePrice) {}
+            @JsonAlias("purchase_date") String purchaseDate,
+            @JsonAlias("purchase_price") String purchasePrice) {}
 
     public record ErrorResponse(String error) {}
 }

@@ -20,4 +20,9 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            where c.id = :id
            """)
     Optional<Copy> findByIdWithRelease(Long id);
+
+    boolean existsByBarcode(String barcode);
+
+    Optional<Copy> findByBarcode(String barcode);
 }
+

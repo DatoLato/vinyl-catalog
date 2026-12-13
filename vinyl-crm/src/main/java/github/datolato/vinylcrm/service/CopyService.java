@@ -10,6 +10,7 @@ import github.datolato.vinylcrm.repository.ReleaseTrackRepository;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseDto;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseInfo;
 import github.datolato.vinylcrm.service.LookupClient.TrackDto;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,18 +44,25 @@ public class CopyService {
     /** Добавляет копию: ищет релиз по баркоду, кэширует его и создаёт экземпляр. */
     @Transactional
     public Copy add(String rawBarcode) {
-        if (rawBarcode == null || rawBarcode.isBlank()) {
-            throw new Exceptions.BadRequest("barcode обязателен");
-        }
-        ReleaseInfo info = lookup.lookup(rawBarcode)
-                .orElseThrow(() -> new Exceptions.ReleaseNotFound(
-                        "релиз по штрих-коду не найден в Discogs: " + rawBarcode));
+      if (rawBarcode == null || rawBarcode.isBlank()) {
+        throw new Exceptions.BadRequest("barcode обязателен");
+      }
+      String barcode = rawBarcode.trim();
 
-        Release release = upsertRelease(info.release());
-        Copy copy = new Copy();
-        copy.setRelease(release);
-        copy.setBarcode(info.barcode());
-        return copies.save(copy);
+      Optional<Copy> existing = copies.findByBarcode(barcode);
+      if (existing.isPresent()) {
+        return existing.get();
+      }
+
+      ReleaseInfo info = lookup.lookup(barcode)
+                               .orElseThrow(() -> new Exceptions.ReleaseNotFound(
+                                   "релиз по штрих-коду не найден в Discogs: " + barcode));
+
+      Release release = upsertRelease(info.release());
+      Copy copy = new Copy();
+      copy.setRelease(release);
+      copy.setBarcode(info.barcode());
+      return copies.save(copy);
     }
 
     /** Кэширует релиз: создаёт или обновляет по discogs_id; трек-лист — при первом появлении. */
@@ -145,6 +153,9 @@ public class CopyService {
                 throw new Exceptions.BadRequest("purchase_price: ожидается число, например 1490.00");
             }
         }
+        // триггер в БД перезапишет updated_at при UPDATE, но Hibernate не перечитывает
+        // строку — ставим время руками, чтобы ответ был актуальным
+        copy.setUpdatedAt(Instant.now());
         return copy;
     }
 

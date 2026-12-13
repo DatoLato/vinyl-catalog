@@ -77,3 +77,6 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER copies_set_updated_at
     BEFORE UPDATE ON copies
     FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+
+ALTER TABLE copies ADD CONSTRAINT uq_copies_barcode UNIQUE (barcode);

@@ -2,6 +2,7 @@ package github.datolato.vinylcrm.delivery.rest;
 
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.ErrorResponse;
 import github.datolato.vinylcrm.service.Exceptions;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -34,4 +35,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> lookupDown(Exceptions.LookupUnavailable e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ErrorResponse(e.getMessage()));
     }
+
+  @ExceptionHandler(DataIntegrityViolationException.class)
+  public ResponseEntity<String> onDuplicate(DataIntegrityViolationException e) {
+    return ResponseEntity.status(HttpStatus.CONFLICT)
+                         .body("копия с таким barcode уже существует");
+  }
 }

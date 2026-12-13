@@ -88,4 +88,5 @@ public class Copy {
     public void setPurchasePrice(BigDecimal v) { this.purchasePrice = v; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public void setUpdatedAt(Instant v) { this.updatedAt = v; }
 }
