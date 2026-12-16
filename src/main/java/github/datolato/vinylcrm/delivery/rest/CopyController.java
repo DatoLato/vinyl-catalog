@@ -120,7 +120,8 @@ public class CopyController {
     private static ReleaseBrief brief(Copy c, String coverUrl, List<TrackDto> tracks) {
         Release r = c.getRelease();
         return new ReleaseBrief(r.getId(), r.getDiscogsId(), r.getArtist(), r.getTitle(),
-                r.getYear(), r.getLabel(), r.getCatalogNumber(), r.getCoverThumbUrl(),
+                r.getYear(), r.getCountry(), r.getFormat(), r.getColor(),
+                r.getLabel(), r.getCatalogNumber(), r.getCoverThumbUrl(),
                 coverUrl, tracks);
     }
 }

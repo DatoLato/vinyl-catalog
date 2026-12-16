@@ -71,6 +71,7 @@ public class CopyService {
         rel.setLabel(dto.label());
         rel.setCatalogNumber(dto.catalogNumber());
         rel.setFormat(dto.format());
+        rel.setColor(dto.color());
         rel.setCoverUrl(dto.coverUrl());
         rel.setCoverThumbUrl(dto.coverThumbUrl());
         if (isNew) {

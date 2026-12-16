@@ -45,6 +45,9 @@ public class Release {
 
     private String format;
 
+    /** Цвет/вариант винила из описаний формата Discogs ("Red", "Coke Bottle Clear"). */
+    private String color;
+
     @Column(name = "cover_url")
     private String coverUrl;
 
@@ -83,6 +86,8 @@ public class Release {
     public void setCatalogNumber(String v) { this.catalogNumber = v; }
     public String getFormat() { return format; }
     public void setFormat(String v) { this.format = v; }
+    public String getColor() { return color; }
+    public void setColor(String v) { this.color = v; }
     public String getCoverUrl() { return coverUrl; }
     public void setCoverUrl(String v) { this.coverUrl = v; }
     public String getCoverThumbUrl() { return coverThumbUrl; }

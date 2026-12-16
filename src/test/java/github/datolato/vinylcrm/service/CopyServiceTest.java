@@ -40,7 +40,7 @@ class CopyServiceTest {
 
     private ReleaseDto dto() {
         return new ReleaseDto(23490593L, "Toto IV", "Toto", "2022", "US",
-                "Vinyl, LP, Album", "Columbia", "19075801121",
+                "Vinyl, LP, Album", "Red", "Columbia", "19075801121",
                 "https://i.discogs.com/cover.jpg", "https://i.discogs.com/thumb.jpg",
                 List.of(new TrackDto("A1", "Rosanna", "5:32"),
                         new TrackDto("B5", "Africa", "4:55")));
@@ -66,6 +66,9 @@ class CopyServiceTest {
 
         assertThat(copy.getBarcode()).isEqualTo("19075801121");
         assertThat(copy.getRelease().getArtist()).isEqualTo("Toto");
+        assertThat(copy.getRelease().getCountry()).isEqualTo("US");
+        assertThat(copy.getRelease().getFormat()).isEqualTo("Vinyl, LP, Album");
+        assertThat(copy.getRelease().getColor()).isEqualTo("Red");
         assertThat(copy.getRelease().getTracks()).hasSize(2);
         assertThat(copy.getStatus()).isEqualTo(CopyStatus.owned);
         assertThat(copy.isDigitized()).isFalse();

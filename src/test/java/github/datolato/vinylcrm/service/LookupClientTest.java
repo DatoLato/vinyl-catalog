@@ -21,7 +21,7 @@ class LookupClientTest {
 
     private static final String JSON = """
             {"barcode":"19075801121","release":{"id":"23490593","title":"Toto IV","artist":"Toto",
-             "year":"2022","country":"US","format":"Vinyl, LP, Album",
+             "year":"2022","country":"US","format":"Vinyl, LP, Album","color":"Red",
              "label":"Columbia","catalog_number":"19075801121",
              "cover_url":"https://i.discogs.com/cover.jpg","cover_thumb_url":"https://i.discogs.com/t.jpg",
              "tracks":[{"position":"A1","title":"Rosanna","duration":"5:32"}]}}
@@ -48,6 +48,9 @@ class LookupClientTest {
         assertThat(info.get().barcode()).isEqualTo("19075801121");
         assertThat(info.get().release().artist()).isEqualTo("Toto");
         assertThat(info.get().release().catalogNumber()).isEqualTo("19075801121");
+        assertThat(info.get().release().color()).isEqualTo("Red");
+        assertThat(info.get().release().country()).isEqualTo("US");
+        assertThat(info.get().release().format()).isEqualTo("Vinyl, LP, Album");
         assertThat(info.get().release().coverThumbUrl()).isEqualTo("https://i.discogs.com/t.jpg");
         assertThat(info.get().release().tracks().get(0).position()).isEqualTo("A1");
     }

@@ -5,7 +5,7 @@
 - **lookup** (Go, порт 8080) — поиск релиза по штрих-коду в Discogs.
 - **crm** (Java 21, Spring Boot, порт 8081) — коллекция: добавление копий,
   фильтры, грейдинги, оцифровка. Flyway-миграции — здесь, применяются
-  автоматически при старте (`V1__init.sql`).
+  автоматически при старте (`V1__init.sql`, `V2__release_color.sql`).
 - **postgres** (16) — база `vinyl_catalog`.
 
 ## Запуск
@@ -46,7 +46,9 @@ purchase_date (YYYY-MM-DD), purchase_price ("1490.00").
 
 `crm/src/main/resources/db/migration/V1__init.sql`:
 
-- **releases** — кэш релизов Discogs, upsert по `discogs_id` (уникальный).
+- **releases** — кэш релизов Discogs, upsert по `discogs_id` (уникальный);
+  с миграции V2 хранит также `color` — цвет/вариант винила, вытянутый из
+  описаний формата Discogs (`Red`, `Coke Bottle Clear`, `Blue Marble`);
 - **release_tracks** — трек-лист; позиция (`A1`, `B2`) кодирует сторону винила.
 - **copies** — экземпляры: баркод наклейки, статус, грейдинг M–P, флаг
   `digitized`, полка, заметки, данные покупки.

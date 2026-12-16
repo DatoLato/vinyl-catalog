@@ -64,6 +64,7 @@ public class LookupClient {
             String year,
             String country,
             String format,
+            String color,
             String label,
             String catalogNumber,
             String coverUrl,
