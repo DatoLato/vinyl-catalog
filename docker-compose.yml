@@ -7,6 +7,8 @@ services:
     environment:
       PORT: 8081
       LOOKUP_BASE_URL: http://server:8080
+      # Сгенерируй свой: openssl rand -base64 48
+      JWT_SECRET: ${JWT_SECRET:-HJLkAy4ylSg/jfp/AQc9BVg/MGV2QEp4NCMOU6JJ3UZ4eKqewRmR2aTfCaOeXi9Q}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: vinyl_catalog

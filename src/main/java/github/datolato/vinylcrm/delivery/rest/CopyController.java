@@ -9,10 +9,12 @@ import github.datolato.vinylcrm.domain.Copy;
 import github.datolato.vinylcrm.domain.CopyStatus;
 import github.datolato.vinylcrm.domain.Release;
 import github.datolato.vinylcrm.domain.ReleaseTrack;
+import github.datolato.vinylcrm.security.VinylUserPrincipal;
 import github.datolato.vinylcrm.service.CopyService;
 import github.datolato.vinylcrm.service.Exceptions;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -38,8 +40,9 @@ public class CopyController {
 
     /** POST /api/v1/copies {"barcode": "..."} — добавить пластинку в коллекцию. */
     @PostMapping("/copies")
-    public ResponseEntity<CopyDto> add(@Valid @RequestBody AddCopyRequest req) {
-        Copy copy = service.add(req.barcode());
+    public ResponseEntity<CopyDto> add(@AuthenticationPrincipal VinylUserPrincipal user,
+                                       @Valid @RequestBody AddCopyRequest req) {
+        Copy copy = service.add(user.userId(), req.barcode());
         return ResponseEntity.created(URI.create("/api/v1/copies/" + copy.getId()))
                 .body(toFullDto(copy));
     }
@@ -50,31 +53,36 @@ public class CopyController {
      * релизам в базе — Discogs не вызывается. Фильтры (status/digitized/shelf) работают поверх.
      */
     @GetMapping("/copies")
-    public List<CopyDto> list(@RequestParam(required = false) String artist,
+    public List<CopyDto> list(@AuthenticationPrincipal VinylUserPrincipal user,
+                              @RequestParam(required = false) String artist,
                               @RequestParam(required = false) String status,
                               @RequestParam(required = false) Boolean digitized,
                               @RequestParam(required = false) String shelf) {
         CopyStatus st = parseStatus(status);
-        return service.list(st, digitized, shelf, artist).stream().map(CopyController::toDto).toList();
+        return service.list(user.userId(), st, digitized, shelf, artist)
+                .stream().map(CopyController::toDto).toList();
     }
 
     @GetMapping("/copies/{id}")
-    public CopyDto get(@PathVariable Long id) {
-        return toFullDto(service.get(id));
+    public CopyDto get(@AuthenticationPrincipal VinylUserPrincipal user,
+                       @PathVariable Long id) {
+        return toFullDto(service.get(user.userId(), id));
     }
 
     /** PATCH /api/v1/copies/{id} — частичное обновление (не-null поля перезаписываются). */
     @PatchMapping("/copies/{id}")
-    public CopyDto update(@PathVariable Long id, @RequestBody UpdateCopyRequest req) {
-        Copy copy = service.update(id, parseStatus(req.status()),
+    public CopyDto update(@AuthenticationPrincipal VinylUserPrincipal user,
+                          @PathVariable Long id, @RequestBody UpdateCopyRequest req) {
+        Copy copy = service.update(user.userId(), id, parseStatus(req.status()),
                 req.conditionMedia(), req.conditionSleeve(), req.digitized(),
                 req.shelf(), req.notes(), req.purchaseDate(), req.purchasePrice());
         return toFullDto(copy);
     }
 
     @DeleteMapping("/copies/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal VinylUserPrincipal user,
+                                       @PathVariable Long id) {
+        service.delete(user.userId(), id);
         return ResponseEntity.noContent().build();
     }
 

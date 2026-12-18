@@ -3,9 +3,11 @@ package github.datolato.vinylcrm.service;
 import github.datolato.vinylcrm.domain.Copy;
 import github.datolato.vinylcrm.domain.CopyStatus;
 import github.datolato.vinylcrm.domain.Release;
+import github.datolato.vinylcrm.domain.User;
 import github.datolato.vinylcrm.repository.CopyRepository;
 import github.datolato.vinylcrm.repository.ReleaseRepository;
 import github.datolato.vinylcrm.repository.ReleaseTrackRepository;
+import github.datolato.vinylcrm.repository.UserRepository;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseDto;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseInfo;
 import github.datolato.vinylcrm.service.LookupClient.TrackDto;
@@ -27,15 +29,25 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CopyServiceTest {
 
+    private static final long USER_ID = 1L;
+
     @Mock CopyRepository copies;
     @Mock ReleaseRepository releases;
     @Mock ReleaseTrackRepository trackRepo;
     @Mock LookupClient lookup;
+    @Mock UserRepository users;
     CopyService service;
 
     @BeforeEach
     void setUp() {
-        service = new CopyService(copies, releases, trackRepo, lookup);
+        service = new CopyService(copies, releases, trackRepo, lookup, users);
+    }
+
+    private static User owner(long id) {
+        User user = new User();
+        user.setUsername("owner");
+        org.springframework.test.util.ReflectionTestUtils.setField(user, "id", id);
+        return user;
     }
 
     private ReleaseDto dto() {
@@ -62,7 +74,7 @@ class CopyServiceTest {
             return c;
         });
 
-        Copy copy = service.add("19-0758-01121");
+        Copy copy = service.add(USER_ID, "19-0758-01121");
 
         assertThat(copy.getBarcode()).isEqualTo("19075801121");
         assertThat(copy.getRelease().getArtist()).isEqualTo("Toto");
@@ -77,13 +89,13 @@ class CopyServiceTest {
     @Test
     void addCopyReleaseNotFound() {
         when(lookup.lookup("074643772810")).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.add("074643772810"))
+        assertThatThrownBy(() -> service.add(USER_ID, "074643772810"))
                 .isInstanceOf(Exceptions.ReleaseNotFound.class);
     }
 
     @Test
     void addCopyEmptyBarcode() {
-        assertThatThrownBy(() -> service.add("  "))
+        assertThatThrownBy(() -> service.add(USER_ID, "  "))
                 .isInstanceOf(Exceptions.BadRequest.class);
     }
 
@@ -94,9 +106,10 @@ class CopyServiceTest {
         rel.setTitle("Toto IV");
         Copy copy = new Copy();
         copy.setRelease(rel);
+        copy.setUser(owner(USER_ID));
         when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
 
-        Copy updated = service.update(10L, null, null, null, true, "A1", null, null, null);
+        Copy updated = service.update(USER_ID, 10L, null, null, null, true, "A1", null, null, null);
 
         assertThat(updated.isDigitized()).isTrue();
         assertThat(updated.getDigitizedAt()).isNotNull();
@@ -109,19 +122,41 @@ class CopyServiceTest {
         toto.setArtist("Toto");
         totoCopy.setRelease(toto);
 
-        when(copies.findAllWithReleaseByArtistLikeIgnoreCase("toto"))
+        when(copies.findAllWithReleaseByUserIdAndArtistLikeIgnoreCase(USER_ID, "toto"))
                 .thenReturn(List.of(totoCopy));
 
-        assertThat(service.list(null, null, null, " toto ")).containsExactly(totoCopy);
+        assertThat(service.list(USER_ID, null, null, null, " toto ")).containsExactly(totoCopy);
     }
 
     @Test
     void updateInvalidCondition() {
         Copy copy = new Copy();
         copy.setRelease(new Release());
+        copy.setUser(owner(USER_ID));
         when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
 
-        assertThatThrownBy(() -> service.update(10L, null, "VGX", null, null, null, null, null, null))
+        assertThatThrownBy(() -> service.update(USER_ID, 10L, null, "VGX", null, null, null, null, null, null))
                 .isInstanceOf(Exceptions.BadRequest.class);
+    }
+
+    @Test
+    void getForeignCopyReturns404() {
+        Copy copy = new Copy();
+        copy.setRelease(new Release());
+        copy.setUser(owner(99L));
+        when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
+
+        assertThatThrownBy(() -> service.get(USER_ID, 10L))
+                .isInstanceOf(Exceptions.NotFound.class);
+    }
+
+    @Test
+    void getOrphanCopyReturns404() {
+        Copy copy = new Copy();
+        copy.setRelease(new Release());
+        when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
+
+        assertThatThrownBy(() -> service.get(USER_ID, 10L))
+                .isInstanceOf(Exceptions.NotFound.class);
     }
 }

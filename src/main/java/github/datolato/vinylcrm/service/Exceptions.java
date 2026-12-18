@@ -20,6 +20,11 @@ public final class Exceptions {
         public BadRequest(String message) { super(message); }
     }
 
+    /** Нет или неверные учётные данные. */
+    public static class Unauthorized extends RuntimeException {
+        public Unauthorized(String message) { super(message); }
+    }
+
     /** Go-lookup недоступен или вернул ошибку транспорта. */
     public static class LookupUnavailable extends RuntimeException {
         public LookupUnavailable(String message) { super(message); }

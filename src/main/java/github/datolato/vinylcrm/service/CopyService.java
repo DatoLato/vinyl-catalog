@@ -6,6 +6,7 @@ import github.datolato.vinylcrm.domain.Release;
 import github.datolato.vinylcrm.domain.ReleaseTrack;
 import github.datolato.vinylcrm.repository.CopyRepository;
 import github.datolato.vinylcrm.repository.ReleaseRepository;
+import github.datolato.vinylcrm.repository.UserRepository;
 import github.datolato.vinylcrm.repository.ReleaseTrackRepository;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseDto;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseInfo;
@@ -33,18 +34,21 @@ public class CopyService {
     private final ReleaseRepository releases;
     private final ReleaseTrackRepository tracks;
     private final LookupClient lookup;
+    private final UserRepository users;
 
     public CopyService(CopyRepository copies, ReleaseRepository releases,
-                       ReleaseTrackRepository tracks, LookupClient lookup) {
+                       ReleaseTrackRepository tracks, LookupClient lookup,
+                       UserRepository users) {
         this.copies = copies;
         this.releases = releases;
         this.tracks = tracks;
         this.lookup = lookup;
+        this.users = users;
     }
 
     /** Добавляет копию: ищет релиз по баркоду, кэширует его и создаёт экземпляр. */
     @Transactional
-    public Copy add(String rawBarcode) {
+    public Copy add(Long ownerId, String rawBarcode) {
         if (rawBarcode == null || rawBarcode.isBlank()) {
             throw new Exceptions.BadRequest("barcode обязателен");
         }
@@ -56,6 +60,8 @@ public class CopyService {
         Copy copy = new Copy();
         copy.setRelease(release);
         copy.setBarcode(info.barcode());
+        // ссылка без обращения к базе: пользователь существует (проверен фильтром JWT)
+        copy.setUser(users.getReferenceById(ownerId));
         return copies.save(copy);
     }
 
@@ -140,10 +146,11 @@ public class CopyService {
      * Остальные фильтры (статус/оцифровка/полка) накладываются поверх.
      */
     @Transactional(readOnly = true)
-    public List<Copy> list(CopyStatus status, Boolean digitized, String shelf, String artist) {
+    public List<Copy> list(Long ownerId, CopyStatus status, Boolean digitized,
+                           String shelf, String artist) {
         List<Copy> base = artist == null || artist.isBlank()
-                ? copies.findAllWithRelease()
-                : copies.findAllWithReleaseByArtistLikeIgnoreCase(artist.trim());
+                ? copies.findAllWithReleaseByUserId(ownerId)
+                : copies.findAllWithReleaseByUserIdAndArtistLikeIgnoreCase(ownerId, artist.trim());
         return base.stream()
                 .filter(c -> status == null || c.getStatus() == status)
                 .filter(c -> digitized == null || c.isDigitized() == digitized)
@@ -152,17 +159,22 @@ public class CopyService {
     }
 
     @Transactional(readOnly = true)
-    public Copy get(Long id) {
-        return copies.findByIdFull(id)
+    public Copy get(Long ownerId, Long id) {
+        Copy copy = copies.findByIdFull(id)
                 .orElseThrow(() -> new Exceptions.NotFound("копия не найдена: id=" + id));
+        // 404 вместо 403: чужие копии не должны существовать для клиента
+        if (copy.getUser() == null || copy.getUser().getId() != ownerId) {
+            throw new Exceptions.NotFound("копия не найдена: id=" + id);
+        }
+        return copy;
     }
 
     /** Частичное обновление: не-null поля запроса перезаписываются. */
     @Transactional
-    public Copy update(Long id, CopyStatus status, String conditionMedia,
+    public Copy update(Long ownerId, Long id, CopyStatus status, String conditionMedia,
                        String conditionSleeve, Boolean digitized, String shelf, String notes,
                        String purchaseDate, String purchasePrice) {
-        Copy copy = get(id);
+        Copy copy = get(ownerId, id);
         if (status != null) copy.setStatus(status);
         if (conditionMedia != null) {
             copy.setConditionMedia(validCondition(conditionMedia, "condition_media"));
@@ -199,10 +211,8 @@ public class CopyService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        if (!copies.existsById(id)) {
-            throw new Exceptions.NotFound("копия не найдена: id=" + id);
-        }
+    public void delete(Long ownerId, Long id) {
+        get(ownerId, id); // проверка владения, иначе NotFound
         copies.deleteById(id);
     }
 

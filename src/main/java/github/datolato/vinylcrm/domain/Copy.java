@@ -25,6 +25,11 @@ public class Copy {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Владелец копии. Nullable только для копий, добавленных до авторизации. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "release_id", nullable = false)
     private Release release;
@@ -64,6 +69,10 @@ public class Copy {
     private Instant updatedAt = Instant.now();
 
     public Long getId() { return id; }
+
+    public User getUser() { return user; }
+
+    public void setUser(User user) { this.user = user; }
     public Release getRelease() { return release; }
     public void setRelease(Release r) { this.release = r; }
     public String getBarcode() { return barcode; }

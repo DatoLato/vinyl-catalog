@@ -31,6 +31,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse(e.getMessage()));
     }
 
+    @ExceptionHandler(Exceptions.Unauthorized.class)
+    public ResponseEntity<ErrorResponse> unauthorized(Exceptions.Unauthorized e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse(e.getMessage()));
+    }
+
     @ExceptionHandler(Exceptions.LookupUnavailable.class)
     public ResponseEntity<ErrorResponse> lookupDown(Exceptions.LookupUnavailable e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ErrorResponse(e.getMessage()));
