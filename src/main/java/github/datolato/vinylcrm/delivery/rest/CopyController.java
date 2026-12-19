@@ -53,8 +53,10 @@ public class CopyController {
     public ResponseEntity<CopyDto> addWanted(@AuthenticationPrincipal VinylUserPrincipal user,
                                              @Valid @RequestBody AddWantedRequest req) {
         Copy copy = service.addWanted(user.userId(), req.discogsId());
+        // Краткий DTO: релиз пришёл из кэша, его LAZY-треки не инициализированы,
+        // а сессия уже закрыта — полный DTO здесь упал бы с LazyInitializationException.
         return ResponseEntity.created(URI.create("/api/v1/copies/" + copy.getId()))
-                .body(toFullDto(copy));
+                .body(toDto(copy));
     }
 
     /**

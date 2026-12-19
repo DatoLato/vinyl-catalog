@@ -71,6 +71,10 @@ public class CopyService {
                     return upsertRelease(info.release());
                 });
         String finalBarcode = normalizedHolder[0];
+        // Кэш-путь: релиз из базы, его LAZY-треки ещё не загружены. Читаем их
+        // размер внутри транзакции, иначе toFullDto в контроллере упадёт с
+        // LazyInitializationException (open-in-view выключен).
+        release.getTracks().size();
 
         // 2. Умное сканирование: если этот релиз «хотится», скан превращает
         //    «хочу» в «в коллекции» и записывает баркод — без второй записи.
