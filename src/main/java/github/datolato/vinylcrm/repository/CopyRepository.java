@@ -19,30 +19,24 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            """)
     List<Copy> findAllWithReleaseByUserId(@Param("userId") Long userId);
 
+    /**
+     * Единый поиск q: совпадение по артисту ИЛИ названию релиза — регистр
+     * не важен, частичное ("toto" найдёт и "Toto", и "Meet Toto Friends").
+     */
     @Query("""
            select c from Copy c join fetch c.release r
            where c.user.id = :userId
-             and lower(r.artist) like lower(concat('%', :artist, '%'))
+             and (lower(r.artist) like lower(concat('%', :q, '%'))
+                  or lower(r.title) like lower(concat('%', :q, '%')))
            order by c.createdAt desc
            """)
-    List<Copy> findAllWithReleaseByUserIdAndArtistLikeIgnoreCase(
-            @Param("userId") Long userId, @Param("artist") String artist);
+    List<Copy> findAllWithReleaseByUserIdAndQuery(
+            @Param("userId") Long userId, @Param("q") String q);
 
     /** Существующие копии без владельца переходят первому зарегистрированному. */
     @Modifying
     @Query("update Copy c set c.user = :user where c.user is null")
     int adoptOrphans(@Param("user") User user);
-
-    /**
-     * Копии, чей кэшированный релиз принадлежит артисту: регистр не важен,
-     * совпадение частичное ("toto" найдёт и "Toto", и "Toto & Friends").
-     */
-    @Query("""
-           select c from Copy c join fetch c.release r
-           where lower(r.artist) like lower(concat('%', :artist, '%'))
-           order by c.createdAt desc
-           """)
-    List<Copy> findAllWithReleaseByArtistLikeIgnoreCase(String artist);
 
     @Query("""
            select c from Copy c join fetch c.release

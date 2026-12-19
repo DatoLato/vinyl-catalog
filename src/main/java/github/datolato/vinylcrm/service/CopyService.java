@@ -147,10 +147,10 @@ public class CopyService {
      */
     @Transactional(readOnly = true)
     public List<Copy> list(Long ownerId, CopyStatus status, Boolean digitized,
-                           String shelf, String artist) {
-        List<Copy> base = artist == null || artist.isBlank()
+                           String shelf, String q) {
+        List<Copy> base = q == null || q.isBlank()
                 ? copies.findAllWithReleaseByUserId(ownerId)
-                : copies.findAllWithReleaseByUserIdAndArtistLikeIgnoreCase(ownerId, artist.trim());
+                : copies.findAllWithReleaseByUserIdAndQuery(ownerId, q.trim());
         return base.stream()
                 .filter(c -> status == null || c.getStatus() == status)
                 .filter(c -> digitized == null || c.isDigitized() == digitized)

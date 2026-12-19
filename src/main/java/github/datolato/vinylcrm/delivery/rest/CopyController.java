@@ -48,18 +48,19 @@ public class CopyController {
     }
 
     /**
-     * GET /api/v1/copies?artist=toto&status=owned&digitized=false&shelf=A
+     * GET /api/v1/copies?q=toto&status=owned&digitized=false&shelf=A
+     * q ищет одновременно по артисту и названию релиза.
      * Поиск по артисту: регистр не важен, частичное совпадение; идёт по кэшированным
      * релизам в базе — Discogs не вызывается. Фильтры (status/digitized/shelf) работают поверх.
      */
     @GetMapping("/copies")
     public List<CopyDto> list(@AuthenticationPrincipal VinylUserPrincipal user,
-                              @RequestParam(required = false) String artist,
+                              @RequestParam(required = false) String q,
                               @RequestParam(required = false) String status,
                               @RequestParam(required = false) Boolean digitized,
                               @RequestParam(required = false) String shelf) {
         CopyStatus st = parseStatus(status);
-        return service.list(user.userId(), st, digitized, shelf, artist)
+        return service.list(user.userId(), st, digitized, shelf, q)
                 .stream().map(CopyController::toDto).toList();
     }
 

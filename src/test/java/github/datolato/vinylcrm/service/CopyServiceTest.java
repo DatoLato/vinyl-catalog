@@ -116,13 +116,13 @@ class CopyServiceTest {
     }
 
     @Test
-    void listFiltersByArtist() {
+    void listFiltersByQuery() {
         Copy totoCopy = new Copy();
         Release toto = new Release();
         toto.setArtist("Toto");
         totoCopy.setRelease(toto);
 
-        when(copies.findAllWithReleaseByUserIdAndArtistLikeIgnoreCase(USER_ID, "toto"))
+        when(copies.findAllWithReleaseByUserIdAndQuery(USER_ID, "toto"))
                 .thenReturn(List.of(totoCopy));
 
         assertThat(service.list(USER_ID, null, null, null, " toto ")).containsExactly(totoCopy);
