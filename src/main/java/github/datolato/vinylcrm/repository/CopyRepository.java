@@ -1,6 +1,7 @@
 package github.datolato.vinylcrm.repository;
 
 import github.datolato.vinylcrm.domain.Copy;
+import github.datolato.vinylcrm.domain.CopyStatus;
 import github.datolato.vinylcrm.domain.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -32,6 +33,31 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            """)
     List<Copy> findAllWithReleaseByUserIdAndQuery(
             @Param("userId") Long userId, @Param("q") String q);
+
+    /**
+     * «Хочу»-копия пользователя по релизу: чтобы повторное «хочу» с чужой полки
+     * возвращало существующую запись вместо дубликата.
+     */
+    @Query("""
+           select c from Copy c
+           where c.user.id = :userId
+             and c.release.discogsId = :discogsId
+             and c.status = :status
+           """)
+    Optional<Copy> findByOwnerReleaseAndStatus(@Param("userId") Long userId,
+                                               @Param("discogsId") Long discogsId,
+                                               @Param("status") CopyStatus status);
+
+    /**
+     * Кэш баркодов: если этот баркод уже видел хоть один пользователь,
+     * релиз уже в базе — Discogs при добавлении не дёргаем.
+     */
+    @Query("""
+           select c from Copy c join fetch c.release
+           where c.barcode = :barcode
+           order by c.createdAt desc
+           """)
+    List<Copy> findAllWithReleaseByBarcode(@Param("barcode") String barcode);
 
     /** Существующие копии без владельца переходят первому зарегистрированному. */
     @Modifying

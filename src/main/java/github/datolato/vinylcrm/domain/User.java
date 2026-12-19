@@ -27,6 +27,10 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
+    /** Публичная полка: true — коллекцию можно открыть по имени без авторизации. */
+    @Column(name = "is_public", nullable = false)
+    private boolean isPublic = false;
+
     public Long getId() { return id; }
 
     public String getUsername() { return username; }
@@ -38,4 +42,7 @@ public class User {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
 
     public Instant getCreatedAt() { return createdAt; }
+
+    public boolean isPublic() { return isPublic; }
+    public void setPublic(boolean v) { this.isPublic = v; }
 }

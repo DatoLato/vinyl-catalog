@@ -52,6 +52,22 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
+    public boolean isPublic(Long userId) {
+        return users.findById(userId)
+                .map(User::isPublic)
+                .orElse(false);
+    }
+
+    /** Переключение публичности своей полки. */
+    @Transactional
+    public User setPublic(Long userId, boolean isPublic) {
+        User user = users.findById(userId)
+                .orElseThrow(() -> new Exceptions.Unauthorized("пользователь не найден"));
+        user.setPublic(isPublic);
+        return users.save(user);
+    }
+
+    @Transactional(readOnly = true)
     public User login(String username, String password) {
         String name = username == null ? "" : username.trim();
         User user = users.findByUsername(name)

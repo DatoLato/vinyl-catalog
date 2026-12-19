@@ -3,6 +3,7 @@ package github.datolato.vinylcrm.service;
 import github.datolato.vinylcrm.domain.Copy;
 import github.datolato.vinylcrm.domain.CopyStatus;
 import github.datolato.vinylcrm.domain.Release;
+import github.datolato.vinylcrm.domain.User;
 import github.datolato.vinylcrm.domain.ReleaseTrack;
 import github.datolato.vinylcrm.repository.CopyRepository;
 import github.datolato.vinylcrm.repository.ReleaseRepository;
@@ -21,6 +22,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Set;
 
@@ -46,23 +48,54 @@ public class CopyService {
         this.users = users;
     }
 
-    /** Добавляет копию: ищет релиз по баркоду, кэширует его и создаёт экземпляр. */
+    /** Добавляет копию: сначала кэш баркодов, потом Discogs; «хочу» при скане апгрейдится. */
     @Transactional
     public Copy add(Long ownerId, String rawBarcode) {
         if (rawBarcode == null || rawBarcode.isBlank()) {
             throw new Exceptions.BadRequest("barcode обязателен");
         }
-        ReleaseInfo info = lookup.lookup(rawBarcode)
-                .orElseThrow(() -> new Exceptions.ReleaseNotFound(
-                        "релиз по штрих-коду не найден в Discogs: " + rawBarcode));
+        String barcode = normalizeBarcode(rawBarcode.trim());
 
-        Release release = upsertRelease(info.release());
+        // 1. Сначала ищем у себя: этот баркод уже видел хоть один пользователь,
+        //    релиз уже в кэше — Discogs не дёргаем. Промах — обычный путь в lookup.
+        String[] normalizedHolder = { barcode };
+        Release release = copies.findAllWithReleaseByBarcode(barcode).stream()
+                .map(Copy::getRelease)
+                .findFirst()
+                .orElseGet(() -> {
+                    ReleaseInfo info = lookup.lookup(barcode)
+                            .orElseThrow(() -> new Exceptions.ReleaseNotFound(
+                                    "релиз по штрих-коду не найден в Discogs: " + barcode));
+                    // Баркод от lookup нормализован самим сервисом lookup.
+                    normalizedHolder[0] = info.barcode();
+                    return upsertRelease(info.release());
+                });
+        String finalBarcode = normalizedHolder[0];
+
+        // 2. Умное сканирование: если этот релиз «хотится», скан превращает
+        //    «хочу» в «в коллекции» и записывает баркод — без второй записи.
+        Optional<Copy> wanted = copies.findByOwnerReleaseAndStatus(
+                ownerId, release.getDiscogsId(), CopyStatus.wanted);
+        if (wanted.isPresent()) {
+            Copy w = wanted.get();
+            w.setBarcode(finalBarcode);
+            w.setStatus(CopyStatus.owned);
+            w.setUpdatedAt(Instant.now());
+            return copies.save(w);
+        }
+
+        // 3. Иначе — новый экземпляр: несколько копий одного релиза возможны.
         Copy copy = new Copy();
         copy.setRelease(release);
-        copy.setBarcode(info.barcode());
+        copy.setBarcode(finalBarcode);
         // ссылка без обращения к базе: пользователь существует (проверен фильтром JWT)
         copy.setUser(users.getReferenceById(ownerId));
         return copies.save(copy);
+    }
+
+    /** Убирает дефисы и прочий мусор: «19-0758-01121» и «19075801121» — одно и то же. */
+    private static String normalizeBarcode(String raw) {
+        return raw == null ? "" : raw.replaceAll("[^0-9A-Za-z]", "");
     }
 
     /** Кэширует релиз: создаёт или обновляет по discogs_id; трек-лист — при первом появлении. */
@@ -158,6 +191,43 @@ public class CopyService {
                 .toList();
     }
 
+    /**
+     * Публичная полка: копии пользователя по имени. Закрытые и несуществующие
+     * полки выглядят одинаково — NotFound, чтобы не раскрывать существование.
+     */
+    @Transactional(readOnly = true)
+    public List<Copy> publicCopies(String username) {
+        User user = users.findByUsername(username == null ? "" : username.trim())
+                .orElseThrow(() -> new Exceptions.NotFound("полка не найдена: " + username));
+        if (!user.isPublic()) {
+            throw new Exceptions.NotFound("полка не найдена: " + username);
+        }
+        return copies.findAllWithReleaseByUserId(user.getId());
+    }
+
+    /**
+     * «Хочу» без сканирования: релиз уже в кэше (пришёл с чужой полки),
+     * баркода нет — он появится, когда пластинка будет найдена в реале.
+     * Повторное «хочу» того же релиза возвращает существующую запись.
+     */
+    @Transactional
+    public Copy addWanted(Long ownerId, Long discogsId) {
+        if (discogsId == null) {
+            throw new Exceptions.BadRequest("discogs_id обязателен");
+        }
+        Release release = releases.findByDiscogsId(discogsId)
+                .orElseThrow(() -> new Exceptions.NotFound(
+                        "релиз не найден в кэше: discogs_id=" + discogsId));
+        return copies.findByOwnerReleaseAndStatus(ownerId, discogsId, CopyStatus.wanted)
+                .orElseGet(() -> {
+                    Copy copy = new Copy();
+                    copy.setRelease(release);
+                    copy.setStatus(CopyStatus.wanted);
+                    copy.setUser(users.getReferenceById(ownerId));
+                    return copies.save(copy);
+                });
+    }
+
     @Transactional(readOnly = true)
     public Copy get(Long ownerId, Long id) {
         Copy copy = copies.findByIdFull(id)
@@ -173,7 +243,7 @@ public class CopyService {
     @Transactional
     public Copy update(Long ownerId, Long id, CopyStatus status, String conditionMedia,
                        String conditionSleeve, Boolean digitized, String shelf, String notes,
-                       String purchaseDate, String purchasePrice) {
+                       String purchaseDate, String purchasePrice, String barcode) {
         Copy copy = get(ownerId, id);
         if (status != null) copy.setStatus(status);
         if (conditionMedia != null) {
@@ -203,6 +273,10 @@ public class CopyService {
             } catch (NumberFormatException e) {
                 throw new Exceptions.BadRequest("purchase_price: ожидается число, например 1490.00");
             }
+        }
+        if (barcode != null) {
+            String b = barcode.trim();
+            copy.setBarcode(b.isEmpty() ? null : b);
         }
         // триггер в БД перезапишет updated_at при UPDATE, но Hibernate не перечитывает
         // строку — ставим время руками, чтобы ответ был актуальным

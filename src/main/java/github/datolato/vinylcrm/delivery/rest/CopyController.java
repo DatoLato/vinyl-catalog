@@ -1,6 +1,7 @@
 package github.datolato.vinylcrm.delivery.rest;
 
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.AddCopyRequest;
+import github.datolato.vinylcrm.delivery.rest.dto.Dtos.AddWantedRequest;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.CopyDto;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.ReleaseBrief;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos.TrackDto;
@@ -47,6 +48,15 @@ public class CopyController {
                 .body(toFullDto(copy));
     }
 
+    /** POST /api/v1/copies/wanted {"discogs_id": N} — «хочу» без баркода. */
+    @PostMapping("/copies/wanted")
+    public ResponseEntity<CopyDto> addWanted(@AuthenticationPrincipal VinylUserPrincipal user,
+                                             @Valid @RequestBody AddWantedRequest req) {
+        Copy copy = service.addWanted(user.userId(), req.discogsId());
+        return ResponseEntity.created(URI.create("/api/v1/copies/" + copy.getId()))
+                .body(toFullDto(copy));
+    }
+
     /**
      * GET /api/v1/copies?q=toto&status=owned&digitized=false&shelf=A
      * q ищет одновременно по артисту и названию релиза.
@@ -76,7 +86,8 @@ public class CopyController {
                           @PathVariable Long id, @RequestBody UpdateCopyRequest req) {
         Copy copy = service.update(user.userId(), id, parseStatus(req.status()),
                 req.conditionMedia(), req.conditionSleeve(), req.digitized(),
-                req.shelf(), req.notes(), req.purchaseDate(), req.purchasePrice());
+                req.shelf(), req.notes(), req.purchaseDate(), req.purchasePrice(),
+                req.barcode());
         return toFullDto(copy);
     }
 

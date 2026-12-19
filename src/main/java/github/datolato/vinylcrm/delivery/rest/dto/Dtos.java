@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -69,7 +70,18 @@ public final class Dtos {
             String shelf,
             String notes,
             @JsonAlias("purchase_date") String purchaseDate,
-            @JsonAlias("purchase_price") String purchasePrice) {}
+            @JsonAlias("purchase_price") String purchasePrice,
+            String barcode) {}
 
     public record ErrorResponse(String error) {}
+
+    /** POST /copies/wanted: добавить «хочу» без баркода, по релизу из кэша. */
+    public record AddWantedRequest(@NotNull @JsonAlias("discogs_id") Long discogsId) {}
+
+    /**
+     * Публичная полка: только то, что чужому человеку можно видеть.
+     * Полки, грейдинги, заметки, цены и даты покупки здесь отсутствуют намеренно.
+     */
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record PublicCopyDto(Long id, String status, Instant createdAt, ReleaseBrief release) {}
 }
