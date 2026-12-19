@@ -59,6 +59,18 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            """)
     List<Copy> findAllWithReleaseByBarcode(@Param("barcode") String barcode);
 
+    /**
+     * Известные баркоды релиза: если хоть один пользователь сканировал
+     * это издание, баркод уже в базе — «хочу» получает его без скана.
+     */
+    @Query("""
+           select c from Copy c
+           where c.release.discogsId = :discogsId
+             and c.barcode is not null
+           order by c.createdAt desc
+           """)
+    List<Copy> findAllByReleaseDiscogsIdWithBarcode(@Param("discogsId") Long discogsId);
+
     /** Существующие копии без владельца переходят первому зарегистрированному. */
     @Modifying
     @Query("update Copy c set c.user = :user where c.user is null")

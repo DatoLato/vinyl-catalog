@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -223,6 +224,61 @@ class CopyServiceTest {
         assertThat(wanted.getStatus()).isEqualTo(CopyStatus.wanted);
         assertThat(wanted.getBarcode()).isNull();
         assertThat(wanted.getRelease().getDiscogsId()).isEqualTo(23490593L);
+    }
+
+    @Test
+    void addWantedCopiesKnownBarcode() {
+        Release release = new Release();
+        release.setDiscogsId(23490593L);
+        Copy scanned = new Copy();
+        scanned.setBarcode("19075801121");
+        when(releases.findByDiscogsId(23490593L)).thenReturn(Optional.of(release));
+        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
+                .thenReturn(Optional.empty());
+        when(copies.findAllByReleaseDiscogsIdWithBarcode(23490593L))
+                .thenReturn(List.of(scanned));
+        when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));
+        when(copies.save(any(Copy.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Copy wanted = service.addWanted(USER_ID, 23490593L);
+
+        assertThat(wanted.getBarcode()).isEqualTo("19075801121");
+    }
+
+    @Test
+    void addWantedBarcodeStaysEmptyWhenUnknown() {
+        Release release = new Release();
+        release.setDiscogsId(23490593L);
+        when(releases.findByDiscogsId(23490593L)).thenReturn(Optional.of(release));
+        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
+                .thenReturn(Optional.empty());
+        when(copies.findAllByReleaseDiscogsIdWithBarcode(23490593L))
+                .thenReturn(List.of());
+        when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));
+        when(copies.save(any(Copy.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(service.addWanted(USER_ID, 23490593L).getBarcode()).isNull();
+    }
+
+    @Test
+    void updateFillsBarcodeFromCacheOnManualUpgrade() {
+        Release rel = new Release();
+        rel.setDiscogsId(23490593L);
+        Copy copy = new Copy();
+        copy.setRelease(rel);
+        copy.setStatus(CopyStatus.wanted);
+        copy.setUser(owner(USER_ID));
+        Copy scanned = new Copy();
+        scanned.setBarcode("19075801121");
+        when(copies.findByIdFull(10L)).thenReturn(Optional.of(copy));
+        when(copies.findAllByReleaseDiscogsIdWithBarcode(23490593L))
+                .thenReturn(List.of(scanned));
+
+        Copy updated = service.update(USER_ID, 10L, CopyStatus.owned,
+                null, null, null, null, null, null, null, null);
+
+        assertThat(updated.getStatus()).isEqualTo(CopyStatus.owned);
+        assertThat(updated.getBarcode()).isEqualTo("19075801121");
     }
 
     @Test

@@ -93,6 +93,13 @@ public class CopyService {
         return copies.save(copy);
     }
 
+    /** Последний известный баркод издания из кэша копий, если он есть. */
+    private Optional<String> knownBarcode(Long discogsId) {
+        return copies.findAllByReleaseDiscogsIdWithBarcode(discogsId).stream()
+                .map(Copy::getBarcode)
+                .findFirst();
+    }
+
     /** Убирает дефисы и прочий мусор: «19-0758-01121» и «19075801121» — одно и то же. */
     private static String normalizeBarcode(String raw) {
         return raw == null ? "" : raw.replaceAll("[^0-9A-Za-z]", "");
@@ -223,6 +230,9 @@ public class CopyService {
                     Copy copy = new Copy();
                     copy.setRelease(release);
                     copy.setStatus(CopyStatus.wanted);
+                    // Баркод этого издания уже сканировал хоть кто-то? Тогда
+                    // «хочу» сразу с баркодом — скан потом не обязателен.
+                    copy.setBarcode(knownBarcode(discogsId).orElse(null));
                     copy.setUser(users.getReferenceById(ownerId));
                     return copies.save(copy);
                 });
@@ -277,6 +287,12 @@ public class CopyService {
         if (barcode != null) {
             String b = barcode.trim();
             copy.setBarcode(b.isEmpty() ? null : b);
+        }
+        // Ручной wanted -> owned без скана: баркод дополняем из кэша, если
+        // это издание уже сканировал хоть один пользователь.
+        if (copy.getBarcode() == null && copy.getStatus() == CopyStatus.owned
+                && copy.getRelease() != null) {
+            copy.setBarcode(knownBarcode(copy.getRelease().getDiscogsId()).orElse(null));
         }
         // триггер в БД перезапишет updated_at при UPDATE, но Hibernate не перечитывает
         // строку — ставим время руками, чтобы ответ был актуальным
