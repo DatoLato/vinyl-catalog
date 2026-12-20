@@ -232,11 +232,31 @@ class CopyServiceTest {
         when(users.searchPublic("toto", PageRequest.of(0, 25)))
                 .thenReturn(List.<Object[]>of(new Object[]{"toto_fan", 12L}));
 
-        var shelves = service.searchShelves(" Toto ");
+        var shelves = service.searchShelves(" Toto ", null);
 
         assertThat(shelves).hasSize(1);
         assertThat(shelves.get(0).username()).isEqualTo("toto_fan");
         assertThat(shelves.get(0).copies()).isEqualTo(12L);
+    }
+
+    @Test
+    void searchShelvesExcludesCurrentUser() {
+        when(users.searchPublicExcluding("toto", "valeriy", PageRequest.of(0, 25)))
+                .thenReturn(List.<Object[]>of(new Object[]{"toto_fan", 12L}));
+
+        var shelves = service.searchShelves(" Toto ", "valeriy");
+
+        assertThat(shelves).hasSize(1);
+        assertThat(shelves.get(0).username()).isEqualTo("toto_fan");
+    }
+
+    @Test
+    void searchShelvesWithoutExcludeUsesPlainSearch() {
+        when(users.searchPublic("", PageRequest.of(0, 25)))
+                .thenReturn(List.<Object[]>of());
+
+        assertThat(service.searchShelves(null, null)).isEmpty();
+        verify(users).searchPublic("", PageRequest.of(0, 25));
     }
 
     @Test

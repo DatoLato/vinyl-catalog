@@ -3,7 +3,9 @@ package github.datolato.vinylcrm.delivery.rest;
 import github.datolato.vinylcrm.delivery.rest.dto.Dtos;
 import github.datolato.vinylcrm.domain.Copy;
 import github.datolato.vinylcrm.domain.Release;
+import github.datolato.vinylcrm.security.VinylUserPrincipal;
 import github.datolato.vinylcrm.service.CopyService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,8 +28,12 @@ public class ShelfController {
 
     /** GET /api/v1/users?q= — каталог публичных полок для вкладки «Поиск». */
     @GetMapping("/api/v1/users")
-    public List<Dtos.PublicUserDto> search(@RequestParam(required = false) String q) {
-        return service.searchShelves(q).stream()
+    public List<Dtos.PublicUserDto> search(
+            @RequestParam(required = false) String q,
+            @AuthenticationPrincipal VinylUserPrincipal user) {
+        // Каталог открыт и без токена; с токеном — исключаем свою полку.
+        String exclude = (user == null) ? null : user.username();
+        return service.searchShelves(q, exclude).stream()
                 .map(row -> new Dtos.PublicUserDto(row.username(), row.copies()))
                 .toList();
     }

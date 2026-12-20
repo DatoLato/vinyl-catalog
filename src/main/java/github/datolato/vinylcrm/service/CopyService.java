@@ -226,10 +226,13 @@ public class CopyService {
     /** Строка каталога публичных полок: имя пользователя и размер коллекции. */
     public record ShelfPreview(String username, long copies) {}
 
-    /** Каталог публичных полок для вкладки «Поиск». */
-    public List<ShelfPreview> searchShelves(String q) {
+    /** Каталог публичных полок для вкладки «Поиск»; своя полка исключается. */
+    public List<ShelfPreview> searchShelves(String q, String excludeUsername) {
         String query = (q == null) ? "" : q.trim().toLowerCase(Locale.ROOT);
-        return users.searchPublic(query, PageRequest.of(0, 25)).stream()
+        List<Object[]> rows = (excludeUsername == null)
+                ? users.searchPublic(query, PageRequest.of(0, 25))
+                : users.searchPublicExcluding(query, excludeUsername, PageRequest.of(0, 25));
+        return rows.stream()
                 .map(row -> new ShelfPreview((String) row[0], (Long) row[1]))
                 .toList();
     }

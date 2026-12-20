@@ -31,4 +31,19 @@ public interface UserRepository extends JpaRepository<User, Long> {
            order by count(c) desc, u.username asc
            """)
     List<Object[]> searchPublic(@Param("q") String q, Pageable pageable);
+
+    /** Тот же каталог, но без полки самого пользователя (запрос с токеном). */
+    @Query("""
+           select u.username, count(c)
+           from User u
+           left join Copy c on c.user = u
+           where u.isPublic = true
+             and lower(u.username) like concat('%', :q, '%')
+             and u.username <> :exclude
+           group by u.id, u.username
+           order by count(c) desc, u.username asc
+           """)
+    List<Object[]> searchPublicExcluding(@Param("q") String q,
+                                         @Param("exclude") String exclude,
+                                         Pageable pageable);
 }
