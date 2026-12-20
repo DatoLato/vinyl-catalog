@@ -13,6 +13,7 @@ import github.datolato.vinylcrm.service.LookupClient.ReleaseInfo;
 import github.datolato.vinylcrm.service.LookupClient.TrackDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -224,6 +225,18 @@ class CopyServiceTest {
         assertThat(wanted.getStatus()).isEqualTo(CopyStatus.wanted);
         assertThat(wanted.getBarcode()).isNull();
         assertThat(wanted.getRelease().getDiscogsId()).isEqualTo(23490593L);
+    }
+
+    @Test
+    void searchShelvesMapsUsernameAndCount() {
+        when(users.searchPublic("toto", PageRequest.of(0, 25)))
+                .thenReturn(List.<Object[]>of(new Object[]{"toto_fan", 12L}));
+
+        var shelves = service.searchShelves(" Toto ");
+
+        assertThat(shelves).hasSize(1);
+        assertThat(shelves.get(0).username()).isEqualTo("toto_fan");
+        assertThat(shelves.get(0).copies()).isEqualTo(12L);
     }
 
     @Test

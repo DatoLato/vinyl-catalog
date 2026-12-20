@@ -31,6 +31,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/healthz", "/api/v1/auth/**").permitAll()
                         // Публичные полки: read-only, без токена — ссылку можно просто открыть.
+                        // Каталог полок (вкладка «Поиск») тоже открыт: имена пользователей не секрет.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/users").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/*/copies").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint((request, response, ex) -> {

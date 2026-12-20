@@ -84,4 +84,7 @@ public final class Dtos {
      */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record PublicCopyDto(Long id, String status, Instant createdAt, ReleaseBrief release) {}
+
+    /** Строка каталога публичных полок: имя и размер коллекции. */
+    public record PublicUserDto(String username, long copies) {}
 }

@@ -12,6 +12,7 @@ import github.datolato.vinylcrm.repository.ReleaseTrackRepository;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseDto;
 import github.datolato.vinylcrm.service.LookupClient.ReleaseInfo;
 import github.datolato.vinylcrm.service.LookupClient.TrackDto;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -222,6 +223,17 @@ public class CopyService {
      * Повторное «хочу» того же релиза возвращает существующую запись.
      */
     @Transactional
+    /** Строка каталога публичных полок: имя пользователя и размер коллекции. */
+    public record ShelfPreview(String username, long copies) {}
+
+    /** Каталог публичных полок для вкладки «Поиск». */
+    public List<ShelfPreview> searchShelves(String q) {
+        String query = (q == null) ? "" : q.trim().toLowerCase(Locale.ROOT);
+        return users.searchPublic(query, PageRequest.of(0, 25)).stream()
+                .map(row -> new ShelfPreview((String) row[0], (Long) row[1]))
+                .toList();
+    }
+
     public Copy addWanted(Long ownerId, Long discogsId) {
         if (discogsId == null) {
             throw new Exceptions.BadRequest("discogs_id обязателен");
