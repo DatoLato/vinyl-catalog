@@ -101,8 +101,6 @@ class CopyServiceTest {
         existing.setBarcode("19075801121");
         when(copies.findAllWithReleaseByBarcode("19075801121"))
                 .thenReturn(List.of(existing));
-        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
-                .thenReturn(Optional.empty());
         when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));
         when(copies.save(any(Copy.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -216,8 +214,7 @@ class CopyServiceTest {
         Release release = new Release();
         release.setDiscogsId(23490593L);
         when(releases.findByDiscogsId(23490593L)).thenReturn(Optional.of(release));
-        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
-                .thenReturn(Optional.empty());
+        when(copies.findByOwnerRelease(USER_ID, 23490593L)).thenReturn(List.of());
         when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));
         when(copies.save(any(Copy.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -266,8 +263,7 @@ class CopyServiceTest {
         Copy scanned = new Copy();
         scanned.setBarcode("19075801121");
         when(releases.findByDiscogsId(23490593L)).thenReturn(Optional.of(release));
-        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
-                .thenReturn(Optional.empty());
+        when(copies.findByOwnerRelease(USER_ID, 23490593L)).thenReturn(List.of());
         when(copies.findAllByReleaseDiscogsIdWithBarcode(23490593L))
                 .thenReturn(List.of(scanned));
         when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));
@@ -279,12 +275,28 @@ class CopyServiceTest {
     }
 
     @Test
+    void addWantedReturnsExistingOwnedCopy() {
+        Release release = new Release();
+        release.setDiscogsId(23490593L);
+        Copy owned = new Copy();
+        owned.setRelease(release);
+        owned.setStatus(CopyStatus.owned);
+        owned.setUser(owner(USER_ID));
+        when(copies.findByOwnerRelease(USER_ID, 23490593L)).thenReturn(List.of(owned));
+
+        Copy result = service.addWanted(USER_ID, 23490593L);
+
+        assertThat(result.getStatus()).isEqualTo(CopyStatus.owned);
+        // Новая wanted-запись не создаётся: сохранение не вызывалось вовсе.
+        verify(copies, never()).save(any(Copy.class));
+    }
+
+    @Test
     void addWantedBarcodeStaysEmptyWhenUnknown() {
         Release release = new Release();
         release.setDiscogsId(23490593L);
         when(releases.findByDiscogsId(23490593L)).thenReturn(Optional.of(release));
-        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
-                .thenReturn(Optional.empty());
+        when(copies.findByOwnerRelease(USER_ID, 23490593L)).thenReturn(List.of());
         when(copies.findAllByReleaseDiscogsIdWithBarcode(23490593L))
                 .thenReturn(List.of());
         when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));

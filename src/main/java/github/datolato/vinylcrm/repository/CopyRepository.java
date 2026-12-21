@@ -71,6 +71,19 @@ public interface CopyRepository extends JpaRepository<Copy, Long> {
            """)
     List<Copy> findAllByReleaseDiscogsIdWithBarcode(@Param("discogsId") Long discogsId);
 
+    /**
+     * Любая копия релиза у владельца (owned/wanted/for_sale): «хочу» на релиз,
+     * который уже есть в коллекции, не должен создавать дубликат.
+     */
+    @Query("""
+           select c from Copy c
+           where c.user.id = :userId
+             and c.release.discogsId = :discogsId
+           order by c.id asc
+           """)
+    List<Copy> findByOwnerRelease(@Param("userId") Long userId,
+                                  @Param("discogsId") Long discogsId);
+
     /** Существующие копии без владельца переходят первому зарегистрированному. */
     @Modifying
     @Query("update Copy c set c.user = :user where c.user is null")

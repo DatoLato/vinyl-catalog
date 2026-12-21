@@ -241,6 +241,12 @@ public class CopyService {
         if (discogsId == null) {
             throw new Exceptions.BadRequest("discogs_id обязателен");
         }
+        // Релиз уже есть у владельца (owned, wanted, for_sale)? Возвращаем
+        // существующую копию: «хочу» идемпотентна и не плодит дубликаты.
+        List<Copy> existing = copies.findByOwnerRelease(ownerId, discogsId);
+        if (!existing.isEmpty()) {
+            return existing.get(0);
+        }
         Release release = releases.findByDiscogsId(discogsId)
                 .orElseThrow(() -> new Exceptions.NotFound(
                         "релиз не найден в кэше: discogs_id=" + discogsId));
