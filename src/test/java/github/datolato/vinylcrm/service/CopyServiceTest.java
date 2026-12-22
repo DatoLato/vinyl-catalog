@@ -41,11 +41,12 @@ class CopyServiceTest {
     @Mock ReleaseTrackRepository trackRepo;
     @Mock LookupClient lookup;
     @Mock UserRepository users;
+    @Mock SocialService social;
     CopyService service;
 
     @BeforeEach
     void setUp() {
-        service = new CopyService(copies, releases, trackRepo, lookup, users);
+        service = new CopyService(copies, releases, trackRepo, lookup, users, social);
     }
 
     private static User owner(long id) {
@@ -289,6 +290,26 @@ class CopyServiceTest {
         assertThat(result.getStatus()).isEqualTo(CopyStatus.owned);
         // Новая wanted-запись не создаётся: сохранение не вызывалось вовсе.
         verify(copies, never()).save(any(Copy.class));
+        // и в ленту ничего не уходит: релиз и так был в коллекции.
+        verify(social, never()).record(any(), anyString(), any());
+    }
+
+    @Test
+    void addWantedRecordsWantedEvent() {
+        Release release = new Release();
+        release.setDiscogsId(23490593L);
+        when(copies.findByOwnerRelease(USER_ID, 23490593L)).thenReturn(List.of());
+        when(releases.findByDiscogsId(23490593L)).thenReturn(Optional.of(release));
+        when(copies.findByOwnerReleaseAndStatus(USER_ID, 23490593L, CopyStatus.wanted))
+                .thenReturn(Optional.empty());
+        when(copies.findAllByReleaseDiscogsIdWithBarcode(23490593L))
+                .thenReturn(List.of());
+        when(users.getReferenceById(USER_ID)).thenReturn(owner(USER_ID));
+        when(copies.save(any(Copy.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.addWanted(USER_ID, 23490593L);
+
+        verify(social).record(USER_ID, "WANTED", 23490593L);
     }
 
     @Test

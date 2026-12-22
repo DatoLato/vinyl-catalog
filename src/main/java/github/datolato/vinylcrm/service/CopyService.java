@@ -1,6 +1,7 @@
 package github.datolato.vinylcrm.service;
 
 import github.datolato.vinylcrm.domain.Copy;
+import github.datolato.vinylcrm.domain.Event;
 import github.datolato.vinylcrm.domain.CopyStatus;
 import github.datolato.vinylcrm.domain.Release;
 import github.datolato.vinylcrm.domain.User;
@@ -38,15 +39,17 @@ public class CopyService {
     private final ReleaseTrackRepository tracks;
     private final LookupClient lookup;
     private final UserRepository users;
+    private final SocialService social;
 
     public CopyService(CopyRepository copies, ReleaseRepository releases,
                        ReleaseTrackRepository tracks, LookupClient lookup,
-                       UserRepository users) {
+                       UserRepository users, SocialService social) {
         this.copies = copies;
         this.releases = releases;
         this.tracks = tracks;
         this.lookup = lookup;
         this.users = users;
+        this.social = social;
     }
 
     /** Добавляет копию: сначала кэш баркодов, потом Discogs; «хочу» при скане апгрейдится. */
@@ -86,7 +89,9 @@ public class CopyService {
             w.setBarcode(finalBarcode);
             w.setStatus(CopyStatus.owned);
             w.setUpdatedAt(Instant.now());
-            return copies.save(w);
+            Copy saved = copies.save(w);
+            social.record(ownerId, Event.ADDED, release.getDiscogsId());
+            return saved;
         }
 
         // 3. Иначе — новый экземпляр: несколько копий одного релиза возможны.
@@ -95,7 +100,9 @@ public class CopyService {
         copy.setBarcode(finalBarcode);
         // ссылка без обращения к базе: пользователь существует (проверен фильтром JWT)
         copy.setUser(users.getReferenceById(ownerId));
-        return copies.save(copy);
+        Copy savedNew = copies.save(copy);
+        social.record(ownerId, Event.ADDED, release.getDiscogsId());
+        return savedNew;
     }
 
     /** Последний известный баркод издания из кэша копий, если он есть. */
@@ -259,7 +266,9 @@ public class CopyService {
                     // «хочу» сразу с баркодом — скан потом не обязателен.
                     copy.setBarcode(knownBarcode(discogsId).orElse(null));
                     copy.setUser(users.getReferenceById(ownerId));
-                    return copies.save(copy);
+                    Copy saved = copies.save(copy);
+                    social.record(ownerId, Event.WANTED, discogsId);
+                    return saved;
                 });
     }
 
@@ -280,6 +289,7 @@ public class CopyService {
                        String conditionSleeve, Boolean digitized, String shelf, String notes,
                        String purchaseDate, String purchasePrice, String barcode) {
         Copy copy = get(ownerId, id);
+        CopyStatus oldStatus = copy.getStatus();
         if (status != null) copy.setStatus(status);
         if (conditionMedia != null) {
             copy.setConditionMedia(validCondition(conditionMedia, "condition_media"));
@@ -313,6 +323,14 @@ public class CopyService {
             String b = barcode.trim();
             copy.setBarcode(b.isEmpty() ? null : b);
         }
+        // wanted -> owned (в т.ч. ручной без скана): в ленту подписчиков
+        // уходит событие «добавил в коллекцию».
+        if (copy.getStatus() == CopyStatus.owned
+                && oldStatus != null && oldStatus == CopyStatus.wanted
+                && copy.getRelease() != null) {
+            social.record(ownerId, Event.ADDED, copy.getRelease().getDiscogsId());
+        }
+
         // Ручной wanted -> owned без скана: баркод дополняем из кэша, если
         // это издание уже сканировал хоть один пользователь.
         if (copy.getBarcode() == null && copy.getStatus() == CopyStatus.owned
